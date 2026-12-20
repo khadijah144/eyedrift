@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-  <main class="landing" id="landing">
+  <main class="landing is-loading" id="landing">
     <div class="welcome">
       <h1 class="wordmark"><span class="outline">EYE</span>DRIFT</h1>
       <p class="tagline">Scroll without lifting a finger.</p>
@@ -38,7 +38,7 @@
       </aside>
       <div class="actions">
         <button class="primary" id="start" disabled>
-          Start scrolling
+          <span id="startLabel">Loading videos…</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
         </button>
       </div>
@@ -51,6 +51,18 @@
     <div class="modal-actions">
       <button class="primary" id="allow">Allow camera &amp; start</button>
       <button class="text-button" id="manual">Continue with manual controls</button>
+    </div>
+    <div class="eye-loading" id="eyeLoading" role="status" hidden>
+      <div class="loading-halo" aria-hidden="true">
+        <svg viewBox="0 0 120 72">
+          <g class="loading-lid">
+            <path d="M5 36 Q27 9 60 9 Q93 9 115 36 Q93 63 60 63 Q27 63 5 36Z"/>
+            <circle cx="60" cy="36" r="17"/>
+            <circle cx="60" cy="36" r="7" fill="currentColor" stroke="none"/>
+          </g>
+        </svg>
+      </div>
+      <span>Starting eye tracking…</span>
     </div>
   </dialog>
   <video class="camera-source" id="camera" autoplay muted playsinline aria-hidden="true"></video>
@@ -120,6 +132,8 @@
         sources = fallback();
       } finally {
         buildFeed();
+        landing.classList.remove('is-loading');
+        $('startLabel').textContent = 'Start scrolling';
         $('start').disabled = false;
       }
     }
@@ -146,6 +160,7 @@
       $('blinkSwitch').setAttribute('aria-checked', String(!!engine));
       $('soundSwitch').setAttribute('aria-checked', String(sound));
       $('blinkSwitch').disabled = pending;
+      $('eyeButton').classList.toggle('loading', pending);
     }
 
     function pauseCamera() {
@@ -273,12 +288,14 @@
     $('start').onclick = () => dialog.showModal();
     $('allow').onclick = async () => {
       $('allow').disabled = true;
-      $('allow').textContent = 'Starting camera…';
       $('manual').disabled = true;
+      document.querySelector('.modal-actions').hidden = true;
+      $('eyeLoading').hidden = false;
       await enableCamera();
       $('allow').disabled = false;
-      $('allow').textContent = 'Allow camera & start';
       $('manual').disabled = false;
+      $('eyeLoading').hidden = true;
+      document.querySelector('.modal-actions').hidden = false;
       showFeed();
       if (engine) toast('Look at the camera with your eyes open to calibrate.');
     };
