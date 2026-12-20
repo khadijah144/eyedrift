@@ -7,15 +7,15 @@ export function animateEyeFavicon(landing) {
   if (!icon || !ctx) return;
   function draw(scale) {
     ctx.clearRect(0, 0, 64, 64);
-    ctx.fillStyle = '#10292e';
+    ctx.fillStyle = '#070d20';
     ctx.beginPath();
-    ctx.roundRect(2, 2, 60, 60, 16);
+    ctx.roundRect(2, 2, 60, 60, 12);
     ctx.fill();
     ctx.save();
     ctx.translate(32, 32);
     ctx.scale(1, scale);
     ctx.translate(-32, -32);
-    ctx.strokeStyle = ctx.fillStyle = '#ff9d88';
+    ctx.strokeStyle = ctx.fillStyle = '#82e1ff';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(7, 32);

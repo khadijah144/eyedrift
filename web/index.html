@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10292e">
+  <meta name="theme-color" content="#050817">
   <title>EYEDRIFT · Hands-free video scrolling</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="theme.css">
@@ -11,15 +11,80 @@
 <body>
   <main class="landing is-loading" id="landing">
     <div class="welcome">
+      <div class="signal-label" aria-hidden="true"><span></span> OPTICAL SCROLL INTERFACE</div>
       <h1 class="wordmark"><span class="outline">EYE</span>DRIFT</h1>
       <p class="tagline">Scroll without lifting a finger.</p>
       <div class="eye-halo" aria-hidden="true">
+        <span class="optic-label optic-left">EYE / 01</span>
+        <span class="optic-label optic-right">SCAN · IDLE</span>
         <div class="eye-halo-inner">
-          <svg class="hero-eye" viewBox="0 0 120 72">
+          <svg class="hero-eye" viewBox="0 0 360 150">
+            <defs>
+              <radialGradient id="irisGlow">
+                <stop offset="0" stop-color="#06112e"/>
+                <stop offset=".46" stop-color="#153c9c"/>
+                <stop offset=".8" stop-color="#4fa8ff"/>
+                <stop offset="1" stop-color="#142b85"/>
+              </radialGradient>
+              <path id="irisRay" d="M180 32v22"/>
+            </defs>
             <g class="hero-lid">
-              <path d="M5 36 Q27 9 60 9 Q93 9 115 36 Q93 63 60 63 Q27 63 5 36Z"/>
-              <circle cx="60" cy="36" r="17"/>
-              <circle cx="60" cy="36" r="7" fill="currentColor" stroke="none"/>
+              <path class="eye-contour" d="M12 75 C64 17 122 9 180 9 S296 17 348 75 C296 133 238 141 180 141 S64 133 12 75Z"/>
+              <path class="eye-detail" d="M25 75 C73 28 127 19 180 19 S287 28 335 75 C287 122 233 131 180 131 S73 122 25 75Z"/>
+              <circle cx="180" cy="75" r="46" fill="url(#irisGlow)"/>
+              <g class="iris-rays">
+              <use href="#irisRay" transform="rotate(0 180 75)"/>
+              <use href="#irisRay" transform="rotate(7.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(15 180 75)"/>
+              <use href="#irisRay" transform="rotate(22.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(30 180 75)"/>
+              <use href="#irisRay" transform="rotate(37.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(45 180 75)"/>
+              <use href="#irisRay" transform="rotate(52.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(60 180 75)"/>
+              <use href="#irisRay" transform="rotate(67.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(75 180 75)"/>
+              <use href="#irisRay" transform="rotate(82.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(90 180 75)"/>
+              <use href="#irisRay" transform="rotate(97.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(105 180 75)"/>
+              <use href="#irisRay" transform="rotate(112.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(120 180 75)"/>
+              <use href="#irisRay" transform="rotate(127.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(135 180 75)"/>
+              <use href="#irisRay" transform="rotate(142.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(150 180 75)"/>
+              <use href="#irisRay" transform="rotate(157.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(165 180 75)"/>
+              <use href="#irisRay" transform="rotate(172.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(180 180 75)"/>
+              <use href="#irisRay" transform="rotate(187.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(195 180 75)"/>
+              <use href="#irisRay" transform="rotate(202.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(210 180 75)"/>
+              <use href="#irisRay" transform="rotate(217.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(225 180 75)"/>
+              <use href="#irisRay" transform="rotate(232.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(240 180 75)"/>
+              <use href="#irisRay" transform="rotate(247.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(255 180 75)"/>
+              <use href="#irisRay" transform="rotate(262.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(270 180 75)"/>
+              <use href="#irisRay" transform="rotate(277.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(285 180 75)"/>
+              <use href="#irisRay" transform="rotate(292.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(300 180 75)"/>
+              <use href="#irisRay" transform="rotate(307.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(315 180 75)"/>
+              <use href="#irisRay" transform="rotate(322.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(330 180 75)"/>
+              <use href="#irisRay" transform="rotate(337.5 180 75)"/>
+              <use href="#irisRay" transform="rotate(345 180 75)"/>
+              <use href="#irisRay" transform="rotate(352.5 180 75)"/>
+              </g>
+              <circle cx="180" cy="75" r="26" class="iris-ring"/>
+              <circle cx="180" cy="75" r="17" fill="#030719" stroke="#72bdff"/>
+              <circle cx="175" cy="69" r="4" fill="#c3f3ff" stroke="none"/>
             </g>
           </svg>
         </div>
@@ -110,12 +175,7 @@
     async function loadVideos() {
       const directory = new URL('./videos/', document.baseURI);
       const fallback = () => {
-        if (window.VIDEOS?.length) {
-          return window.VIDEOS.map(name => ({ url: new URL(name, directory).href }));
-        }
-        return ['orbit', 'silk', 'echo', 'prism'].map(name => ({
-          url: new URL('./demo-videos/demo-' + name + '.mp4', document.baseURI).href
-        }));
+        return (window.VIDEOS || []).map(name => ({ url: new URL(name, directory).href }));
       };
       try {
         const response = await fetch(directory, { cache: 'no-store' });
