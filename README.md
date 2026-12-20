@@ -8,9 +8,11 @@ EYEDRIFT is currently a browser demo. The Instagram connection extension is unde
 2. Open [http://localhost:8000/web/](http://localhost:8000/web/). Camera access requires localhost or HTTPS.
 3. Select **Start scrolling**, then **Allow camera & start**. You can continue with manual controls if you skip or deny camera access.
 
-The demo automatically loads MP4, WebM, MOV, and M4V clips from `web/videos/` when served by the local server above. Add or remove clips and reload the page to refresh the feed.
+The demo automatically loads MP4, WebM, MOV, and M4V clips from `web/videos/` when served by the local server above. Add or remove clips and reload the page to refresh the feed. If the folder is empty or the host does not list directories, the feed plays four original abstract animations bundled in `web/demo-videos/`.
 
-For static hosts that hide directory listings, run `python web/make-list.py` after changing the clips and publish the updated `web/videos.js` with the site.
+For static hosts that hide directory listings, run `python web/make-list.py` after changing your clips and publish `web/videos/` and the updated `web/videos.js` with the site. Local clips are ignored by Git by default.
+
+The bundled animations can be regenerated with Node.js and FFmpeg with libx264 by running `node scripts/generate-demo-clips.mjs`. Set `FFMPEG_PATH` if FFmpeg is not on your PATH.
 
 Close your eyes for 250–899 ms and reopen them to go next. Hold them closed for at least 900 ms to go previous. The eye button opens the blink and sound settings. Prev and Next also work by touch, mouse, and arrow keys.
 

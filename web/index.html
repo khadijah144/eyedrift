@@ -109,9 +109,14 @@
 
     async function loadVideos() {
       const directory = new URL('./videos/', document.baseURI);
-      const fallback = () => (window.VIDEOS || []).map(name => ({
-        url: new URL(name, directory).href
-      }));
+      const fallback = () => {
+        if (window.VIDEOS?.length) {
+          return window.VIDEOS.map(name => ({ url: new URL(name, directory).href }));
+        }
+        return ['orbit', 'silk', 'echo', 'prism'].map(name => ({
+          url: new URL('./demo-videos/demo-' + name + '.mp4', document.baseURI).href
+        }));
+      };
       try {
         const response = await fetch(directory, { cache: 'no-store' });
         if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
@@ -126,8 +131,7 @@
               !child || child.includes('/') || !/\.(mp4|webm|mov|m4v)$/i.test(child)) return [];
           return [{ url: url.href }];
         });
-        const isListing = /directory listing|index of/i.test(page.title + ' ' + (page.querySelector('h1')?.textContent || ''));
-        sources = clips.length || isListing ? clips : fallback();
+        sources = clips.length ? clips : fallback();
       } catch {
         sources = fallback();
       } finally {
