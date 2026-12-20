@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10292e">
+  <title>EYEDRIFT · Hands-free video scrolling</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <main class="landing" id="landing">
+    <div class="welcome">
+      <h1 class="wordmark"><span class="outline">EYE</span>DRIFT</h1>
+      <p class="tagline">Scroll without lifting a finger.</p>
+      <div class="eye-halo" aria-hidden="true">
+        <div class="eye-halo-inner">
+          <svg class="hero-eye" viewBox="0 0 120 72">
+            <g class="hero-lid">
+              <path d="M5 36 Q27 9 60 9 Q93 9 115 36 Q93 63 60 63 Q27 63 5 36Z"/>
+              <circle cx="60" cy="36" r="17"/>
+              <circle cx="60" cy="36" r="7" fill="currentColor" stroke="none"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <section class="guide" aria-labelledby="guideTitle">
+        <h2 id="guideTitle">How to scroll with your eyes</h2>
+        <div class="gestures">
+          <div class="gesture"><strong>250–899 ms</strong><span>Slow blink · Next</span></div>
+          <div class="gesture"><strong>900 ms or more</strong><span>Hold closed · Previous</span></div>
+        </div>
+        <p class="hint">Normal quick blinks are ignored.</p>
+      </section>
+      <aside class="notice" aria-label="Demo and video credits">
+        <p><strong>Video credits</strong> · All videos belong to their respective owners. EYEDRIFT claims no ownership of the videos shown.</p>
+        <p><strong>Demo version</strong> · The Chrome extension for Instagram is planned for a later release.</p>
+      </aside>
+      <div class="actions">
+        <button class="primary" id="start" disabled>
+          Start scrolling
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="modal" id="permission" aria-labelledby="permissionTitle">
+    <h2 id="permissionTitle">Start hands-free scrolling</h2>
+    <p>Allow camera access to detect your blinks. Camera frames are processed on your device and are never recorded or uploaded.</p>
+    <div class="modal-actions">
+      <button class="primary" id="allow">Allow camera &amp; start</button>
+      <button class="text-button" id="manual">Continue with manual controls</button>
+    </div>
+  </dialog>
+  <video class="camera-source" id="camera" autoplay muted playsinline aria-hidden="true"></video>
+
+  <section class="viewer" id="viewer" aria-label="Video feed" hidden>
+    <div class="feed" id="feed" tabindex="0" aria-label="Scroll through videos"></div>
+    <header class="feed-header">
+      <button class="soft" id="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
+        Welcome
+      </button>
+      <span class="feed-brand">EYEDRIFT</span>
+    </header>
+    <div class="eye-controls">
+      <div class="settings" id="settings" hidden>
+        <h2>Eye controls</h2>
+        <p id="eyeStatus" aria-live="polite">Camera off</p>
+        <div class="setting-row"><span>Blink scrolling</span><button class="switch" id="blinkSwitch" role="switch" aria-label="Blink scrolling" aria-checked="false"></button></div>
+        <div class="setting-row"><span>Video sound</span><button class="switch" id="soundSwitch" role="switch" aria-label="Video sound" aria-checked="false"></button></div>
+      </div>
+      <nav class="feed-nav" aria-label="Video navigation">
+        <button class="soft" id="prev" aria-label="Previous video" title="Previous video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+        <button class="soft" id="next" aria-label="Next video" title="Next video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </nav>
+      <button class="circle inactive" id="eyeButton" aria-label="Open eye controls" aria-expanded="false" aria-controls="settings">
+        <svg class="progress-ring" viewBox="0 0 50 50" aria-hidden="true"><circle id="progress" cx="25" cy="25" r="22"/></svg>
+        <svg class="mini-eye" viewBox="0 0 40 28" aria-hidden="true"><path d="M2 14 Q10 3 20 3 Q30 3 38 14 Q30 25 20 25 Q10 25 2 14Z"/><circle class="pupil" cx="20" cy="14" r="5"/></svg>
+      </button>
+    </div>
+  </section>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="videos.js"></script>
+  <script type="module">
+    import { startBlink } from './blink.js';
+    import { animateEyeFavicon } from './favicon.js';
+
+    const $ = id => document.getElementById(id);
+    const landing = $('landing'), viewer = $('viewer'), feed = $('feed');
+    animateEyeFavicon(landing);
+    const dialog = $('permission'), camera = $('camera');
+    let sources = [];
+    let slides = [], index = 0, observer = null, engine = null;
+    let sound = false, inFeed = false, pending = false, toastTimer;
+
+    async function loadVideos() {
+      const directory = new URL('./videos/', document.baseURI);
+      const fallback = () => (window.VIDEOS || []).map(name => ({
+        url: new URL(name, directory).href
+      }));
+      try {
+        const response = await fetch(directory, { cache: 'no-store' });
+        if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
+          sources = fallback();
+          return;
+        }
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const clips = [...page.querySelectorAll('a[href]')].flatMap(link => {
+          const url = new URL(link.getAttribute('href'), directory);
+          const child = url.pathname.slice(directory.pathname.length);
+          if (url.origin !== directory.origin || !url.pathname.startsWith(directory.pathname) ||
+              !child || child.includes('/') || !/\.(mp4|webm|mov|m4v)$/i.test(child)) return [];
+          return [{ url: url.href }];
+        });
+        const isListing = /directory listing|index of/i.test(page.title + ' ' + (page.querySelector('h1')?.textContent || ''));
+        sources = clips.length || isListing ? clips : fallback();
+      } catch {
+        sources = fallback();
+      } finally {
+        buildFeed();
+        $('start').disabled = false;
+      }
+    }
+
+    function toast(message) {
+      $('toast').textContent = message;
+      $('toast').hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3200);
+    }
+
+    function updateEye(state) {
+      const button = $('eyeButton');
+      button.classList.toggle('inactive', !state.face);
+      button.classList.toggle('blinking', state.progress > 0);
+      button.classList.toggle('armed', state.armed);
+      $('progress').style.strokeDashoffset = String(138.23 * (1 - (state.progress || 0)));
+      $('eyeStatus').textContent = !engine && !pending ? 'Camera off' :
+        !state.face ? 'Looking for your face' : state.calibrating ? 'Look at the camera with eyes open' :
+        state.armed ? 'Blink armed' : 'Face detected';
+    }
+
+    function updateSwitches() {
+      $('blinkSwitch').setAttribute('aria-checked', String(!!engine));
+      $('soundSwitch').setAttribute('aria-checked', String(sound));
+      $('blinkSwitch').disabled = pending;
+    }
+
+    function pauseCamera() {
+      if (engine) { engine.stop(); engine = null; }
+      updateEye({ face: false, progress: 0, armed: false });
+      updateSwitches();
+    }
+
+    async function enableCamera() {
+      if (engine || pending) return true;
+      pending = true;
+      updateSwitches();
+      $('eyeStatus').textContent = 'Starting camera…';
+      try {
+        engine = await startBlink({
+          video: camera,
+          lib: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+          wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+          model: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          onBlink: type => { if (inFeed) go(type === 'next' ? 1 : -1); },
+          onState: updateEye
+        });
+        return true;
+      } catch (error) {
+        const message = error.name === 'NotAllowedError'
+          ? 'Camera permission was denied. Manual controls are available.'
+          : 'Camera or tracking could not start. Manual controls are available.';
+        toast(message);
+        $('eyeStatus').textContent = 'Camera off';
+        return false;
+      } finally {
+        pending = false;
+        updateSwitches();
+      }
+    }
+
+    function activate(i) {
+      if (!inFeed || !slides[i]) return;
+      index = i;
+      slides.forEach((slide, n) => {
+        const video = slide.querySelector('video');
+        if (n === i) {
+          video.muted = !sound;
+          video.play().catch(() => {
+            video.muted = true;
+            sound = false;
+            updateSwitches();
+            video.play().catch(() => {});
+          });
+        } else {
+          video.pause();
+          if (video.readyState) video.currentTime = 0;
+        }
+      });
+    }
+
+    function buildFeed() {
+      if (observer) observer.disconnect();
+      feed.replaceChildren();
+      slides = [];
+      index = 0;
+      if (!sources.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.innerHTML = '<h2>No videos found</h2><p>Add MP4, WebM, MOV or M4V clips to the web/videos folder, then reload the page.</p>';
+        feed.append(empty);
+        return;
+      }
+      sources.forEach((source, i) => {
+        const slide = document.createElement('section');
+        slide.className = 'slide';
+        slide.dataset.index = String(i);
+        const frame = document.createElement('div');
+        frame.className = 'video-frame';
+        const video = document.createElement('video');
+        video.src = source.url;
+        video.loop = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.addEventListener('loadedmetadata', () => {
+          if (video.videoWidth && video.videoHeight) {
+            const ratio = String(video.videoWidth / video.videoHeight);
+            frame.style.setProperty('--ratio', ratio);
+          }
+        });
+        frame.append(video);
+        slide.append(frame);
+        feed.append(slide);
+        slides.push(slide);
+      });
+      observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting && entry.intersectionRatio >= .65) activate(Number(entry.target.dataset.index));
+        });
+      }, { root: feed, threshold: .65 });
+      slides.forEach(slide => observer.observe(slide));
+    }
+
+    function go(direction) {
+      if (!inFeed || !slides.length) return;
+      const next = (index + direction + slides.length) % slides.length;
+      const wrapped = Math.abs(next - index) > 1;
+      feed.scrollTo({
+        top: slides[next].offsetTop - slides[0].offsetTop,
+        behavior: wrapped || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+      activate(next);
+    }
+
+    function showFeed() {
+      if (dialog.open) dialog.close();
+      landing.hidden = true;
+      viewer.hidden = false;
+      inFeed = true;
+      feed.scrollTop = 0;
+      if (slides.length) activate(0);
+    }
+
+    function showSettings(open) {
+      $('settings').hidden = !open;
+      $('eyeButton').setAttribute('aria-expanded', String(open));
+    }
+
+    $('start').onclick = () => dialog.showModal();
+    $('allow').onclick = async () => {
+      $('allow').disabled = true;
+      $('allow').textContent = 'Starting camera…';
+      $('manual').disabled = true;
+      await enableCamera();
+      $('allow').disabled = false;
+      $('allow').textContent = 'Allow camera & start';
+      $('manual').disabled = false;
+      showFeed();
+      if (engine) toast('Look at the camera with your eyes open to calibrate.');
+    };
+    dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
+    $('manual').onclick = showFeed;
+    $('home').onclick = () => {
+      if (pending) return;
+      inFeed = false;
+      slides.forEach(slide => slide.querySelector('video').pause());
+      pauseCamera();
+      showSettings(false);
+      viewer.hidden = true;
+      landing.hidden = false;
+    };
+    $('prev').onclick = () => go(-1);
+    $('next').onclick = () => go(1);
+    $('eyeButton').onclick = () => showSettings($('settings').hidden);
+    $('blinkSwitch').onclick = async () => {
+      if (pending) return;
+      if (engine) pauseCamera();
+      else await enableCamera();
+    };
+    $('soundSwitch').onclick = () => {
+      sound = !sound;
+      if (slides[index]) {
+        const video = slides[index].querySelector('video');
+        video.muted = !sound;
+        if (sound) video.play().catch(() => { sound = false; video.muted = true; updateSwitches(); });
+      }
+      updateSwitches();
+    };
+    document.addEventListener('click', event => {
+      if (!$('settings').hidden && !event.target.closest('.eye-controls')) showSettings(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (!inFeed) return;
+      if (event.key === 'Escape') { showSettings(false); return; }
+      if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(event.key)) { event.preventDefault(); go(1); }
+      if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); go(-1); }
+    });
+    window.addEventListener('pagehide', () => { if (engine) engine.stop(); });
+    loadVideos();
+    updateSwitches();
+  </script>
+</body>
+</html>
