@@ -67,3 +67,19 @@ test('landmark openings account for image dimensions', () => {
   points[380] = points[373] = { x: .2, y: .55 };
   assert.ok(Math.abs(eyeOpenings(points, 320, 240).leftOpen - .375) < 1e-9);
 });
+
+test('calibration tolerates noisy frames and slower cameras', () => {
+  const detector = createBlinkDetector({ thr: .5, hold: 250, long: 900, cooldown: 700 });
+  const events = [];
+  let time = 0;
+  function frame(left, right, aperture) {
+    const state = detector.update({ time, face: true, left, right, leftOpen: aperture, rightOpen: aperture });
+    time += 125;
+    if (state.event) events.push(state.event.type);
+    return state;
+  }
+  for (let i = 0; i < 12; i++) frame(i === 3 ? .45 : .08, .08, .25);
+  for (let i = 0; i < 4; i++) frame(.8, .82, .08);
+  for (let i = 0; i < 4; i++) frame(.08, .08, .25);
+  assert.deepEqual(events, ['next']);
+});

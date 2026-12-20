@@ -11,6 +11,7 @@ const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.m4v': 'video/mp4',
+  '.wasm': 'application/wasm', '.task': 'application/octet-stream',
   '.webm': 'video/webm', '.mov': 'video/quicktime'
 };
 http.createServer(async (req, res) => {

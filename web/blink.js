@@ -2,7 +2,7 @@ import { createBlinkDetector, eyeOpenings } from './blink-gestures.mjs';
 
 export async function startBlink({ video, lib, wasm, model, onBlink = () => {}, onState = () => {} }) {
   const S = { thr: 0.5, hold: 250, long: 900, cooldown: 700, ignored: 0 };
-  let stream, landmarker, raf = 0, stopped = false;
+  let stream, landmarker, raf = 0, stopped = false, useCpu = false, recoverCpu;
   function stop() {
     if (stopped) return;
     stopped = true;
@@ -26,27 +26,51 @@ export async function startBlink({ video, lib, wasm, model, onBlink = () => {}, 
       runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true,
       minFaceDetectionConfidence: .6, minFacePresenceConfidence: .6, minTrackingConfidence: .6
     };
+    recoverCpu = () => {
+      options.baseOptions.delegate = 'CPU';
+      return vision.FaceLandmarker.createFromOptions(files, options);
+    };
     try {
       landmarker = await vision.FaceLandmarker.createFromOptions(files, options);
     } catch {
-      options.baseOptions.delegate = 'CPU';
-      landmarker = await vision.FaceLandmarker.createFromOptions(files, options);
+      useCpu = true;
+      landmarker = await recoverCpu();
     }
   } catch (error) {
     stop();
     throw error;
   }
   const detector = createBlinkDetector(S);
-  let lastTime = -1;
+  let lastTime = -1, recovering = false, failures = 0;
   function loop() {
     if (stopped) return;
     raf = requestAnimationFrame(loop);
-    if (video.readyState < 2 || video.currentTime === lastTime) return;
+    if (recovering || video.readyState < 2 || video.currentTime === lastTime) return;
     lastTime = video.currentTime;
     const time = performance.now();
     let result;
-    try { result = landmarker.detectForVideo(video, time); }
-    catch { result = null; }
+    try {
+      result = landmarker.detectForVideo(video, time);
+      failures = 0;
+    } catch {
+      if (!useCpu) {
+        recovering = true;
+        useCpu = true;
+        landmarker.close();
+        landmarker = null;
+        recoverCpu().then(cpu => {
+          if (stopped) cpu.close();
+          else { landmarker = cpu; recovering = false; }
+        }).catch(() => {
+          stop();
+          onState({ face: false, progress: 0, armed: false, error: 'Tracking could not start. Enable blink scrolling to retry.' });
+        });
+      } else if (++failures >= 3) {
+        stop();
+        onState({ face: false, progress: 0, armed: false, error: 'Tracking failed. Enable blink scrolling to retry.' });
+      }
+      return;
+    }
     const categories = result?.faceBlendshapes?.[0]?.categories;
     const landmarks = result?.faceLandmarks?.[0];
     const left = categories?.find(item => item.categoryName === 'eyeBlinkLeft')?.score;

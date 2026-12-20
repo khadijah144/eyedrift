@@ -20,6 +20,6 @@ Close your eyes for 250–899 ms and reopen them to go next. Hold them closed fo
 
 The eye button opens blink and sound settings. The arrow buttons, swipe scrolling, and keyboard arrows also work.
 
-Blink tracking downloads the MediaPipe runtime and face model when enabled. Camera frames are processed locally and are never uploaded. Lighting, camera angle, and frame rate can affect recognition.
+The MediaPipe runtime and face model are bundled in `web/vision/` and served with the site. Camera frames are processed locally and are never uploaded. Lighting, camera angle, and frame rate can affect recognition.
 
 Run the timing and landmark simulations with `node --test web/blink-gestures.test.mjs`.

@@ -1,61 +1,49 @@
-// Detect gestures from timestamped, bilateral eye measurements.
+// Detect bilateral blinks using blendshapes, with eye geometry as a sanity check.
 export function createBlinkDetector(settings) {
   let baseline = null, samples = [], phase = 'waiting', openSince = null;
-  let closedAt = 0, openedAt = 0, frames = 0, uncertainAt = null;
-  let lastTime = null, lostAt = null, cooldownUntil = 0;
+  let closedAt = 0, openedAt = 0, frames = 0, lastTime = null;
+  let lostAt = null, cooldownUntil = 0;
+  const reset = () => { phase = 'waiting'; openSince = null; frames = 0; };
+  const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-  function resetGesture() {
-    phase = 'waiting';
-    openSince = uncertainAt = null;
-    closedAt = openedAt = frames = 0;
-  }
-  function median(values) {
-    const sorted = [...values].sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length / 2)];
-  }
   function update({ time, face, left = 0, right = 0, leftOpen = 0, rightOpen = 0 }) {
     const result = { face, open: 1 - Math.max(0, Math.min(1, (left + right) / 2)),
       progress: 0, armed: false, calibrating: !baseline, ignored: settings.ignored || 0, event: null };
-    if (lastTime !== null && (time <= lastTime || time - lastTime > 220)) resetGesture();
+    // A long gap cannot be counted as time spent with eyes closed.
+    if (lastTime !== null && (time <= lastTime || time - lastTime > 500)) reset();
     lastTime = time;
     if (!face || ![left, right, leftOpen, rightOpen].every(Number.isFinite)) {
       if (lostAt === null) lostAt = time;
       if (time - lostAt > 1500) { baseline = null; samples = []; }
-      resetGesture();
-      result.face = false;
-      result.calibrating = !baseline;
-      return result;
+      reset();
+      return { ...result, face: false, calibrating: !baseline };
     }
     lostAt = null;
-
-    // Learn the user's open-eye size before accepting any gesture.
     if (!baseline) {
-      if (left < .22 && right < .22 && leftOpen > .04 && rightOpen > .04) {
+      // Collect confident open frames across a short window. A noisy frame
+      // should not restart calibration on slower cameras.
+      samples = samples.filter(s => time - s.time < 2000);
+      if (left < .4 && right < .4 && leftOpen > .04 && rightOpen > .04) {
         samples.push({ time, leftOpen, rightOpen });
-        if (samples.length >= 8 && time - samples[0].time >= 200) {
-          baseline = {
-            left: median(samples.map(s => s.leftOpen)),
-            right: median(samples.map(s => s.rightOpen))
-          };
-          samples = [];
-        }
-      } else samples = [];
-      result.calibrating = !baseline;
-      return result;
+      }
+      if (samples.length >= 5 && time - samples[0].time >= 150) {
+        baseline = { left: median(samples.map(s => s.leftOpen)), right: median(samples.map(s => s.rightOpen)) };
+        samples = [];
+      }
+      return { ...result, calibrating: !baseline };
     }
     result.calibrating = false;
     const threshold = settings.thr;
     const closed = left >= threshold && right >= threshold &&
-      leftOpen <= baseline.left * .82 && rightOpen <= baseline.right * .82;
-    const open = left <= threshold * .65 && right <= threshold * .65 &&
-      leftOpen >= baseline.left * .78 && rightOpen >= baseline.right * .78;
-    const sustained = left >= threshold * .8 && right >= threshold * .8 &&
-      leftOpen <= baseline.left * .9 && rightOpen <= baseline.right * .9;
+      leftOpen <= baseline.left * .95 && rightOpen <= baseline.right * .95;
+    const open = left <= threshold * .8 && right <= threshold * .8;
+    const sustained = left >= threshold * .75 && right >= threshold * .75 &&
+      leftOpen <= baseline.left && rightOpen <= baseline.right;
 
     if (phase === 'waiting') {
       if (open) {
         if (openSince === null) openSince = time;
-        if (time - openSince >= 100 && time >= cooldownUntil) phase = 'ready';
+        if (time - openSince >= 80 && time >= cooldownUntil) phase = 'ready';
       } else openSince = null;
     } else if (phase === 'ready') {
       if (closed) { phase = 'closing'; closedAt = time; frames = 1; }
@@ -63,20 +51,14 @@ export function createBlinkDetector(settings) {
       if (closed) {
         frames++;
         if (frames >= 2 && time - closedAt >= 35) phase = 'closed';
-      } else if (!sustained || time - closedAt > 140) resetGesture();
+      } else if (!sustained || time - closedAt > 200) reset();
     } else if (phase === 'closed') {
-      if (open) {
-        phase = 'opening'; openedAt = time; frames = 1; uncertainAt = null;
-      } else if (!sustained) {
-        if (uncertainAt === null) uncertainAt = time;
-        if (time - uncertainAt > 100) resetGesture();
-      } else {
-        uncertainAt = null;
-        if (time - closedAt >= settings.long) {
-          result.event = { type: 'prev', held: time - closedAt };
-          cooldownUntil = time + settings.cooldown;
-          resetGesture();
-        }
+      if (open) { phase = 'opening'; openedAt = time; frames = 1; }
+      else if (!sustained) reset();
+      else if (time - closedAt >= settings.long) {
+        result.event = { type: 'prev', held: time - closedAt };
+        cooldownUntil = time + settings.cooldown;
+        reset();
       }
     } else if (phase === 'opening') {
       if (open) {
@@ -86,16 +68,12 @@ export function createBlinkDetector(settings) {
           if (held >= settings.hold && held < settings.long && time >= cooldownUntil) {
             result.event = { type: 'next', held };
             cooldownUntil = time + settings.cooldown;
-          } else if (held < settings.hold) {
-            settings.ignored = (settings.ignored || 0) + 1;
-          }
-          resetGesture();
+          } else if (held < settings.hold) settings.ignored = (settings.ignored || 0) + 1;
+          reset();
           openSince = time;
         }
-      } else if (sustained) {
-        phase = 'closed';
-        openedAt = 0;
-      } else resetGesture();
+      } else if (sustained) phase = 'closed';
+      else reset();
     }
     if (phase === 'closed' || phase === 'opening') {
       const held = (phase === 'opening' ? openedAt : time) - closedAt;
@@ -108,7 +86,6 @@ export function createBlinkDetector(settings) {
   return { update };
 }
 
-// Convert landmark distances to pixel coordinates to account for camera aspect ratio.
 export function eyeOpenings(landmarks, width, height) {
   function distance(a, b) {
     const p = landmarks?.[a], q = landmarks?.[b];

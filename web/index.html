@@ -210,14 +210,20 @@
     }
 
     function updateEye(state) {
+      if (state.error) {
+        engine = null;
+        toast(state.error);
+        updateSwitches();
+      }
       const button = $('eyeButton');
       button.classList.toggle('inactive', !state.face);
       button.classList.toggle('blinking', state.progress > 0);
       button.classList.toggle('armed', state.armed);
       $('progress').style.strokeDashoffset = String(138.23 * (1 - (state.progress || 0)));
-      $('eyeStatus').textContent = !engine && !pending ? 'Camera off' :
+      const status = state.error ? 'Tracking stopped. Enable it to retry.' : !engine && !pending ? 'Camera off' :
         !state.face ? 'Looking for your face' : state.calibrating ? 'Look at the camera with eyes open' :
         state.armed ? 'Blink armed' : 'Face detected';
+      if ($('eyeStatus').textContent !== status) $('eyeStatus').textContent = status;
     }
 
     function updateSwitches() {
@@ -241,9 +247,9 @@
       try {
         engine = await startBlink({
           video: camera,
-          lib: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
-          wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
-          model: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          lib: new URL('./vision/vision_bundle.mjs', import.meta.url).href,
+          wasm: new URL('./vision/wasm', import.meta.url).href,
+          model: new URL('./vision/face_landmarker.task', import.meta.url).href,
           onBlink: type => { if (inFeed) go(type === 'next' ? 1 : -1); },
           onState: updateEye
         });
